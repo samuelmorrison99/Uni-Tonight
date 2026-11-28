@@ -1,12 +1,13 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import type { CrewPlan, UserProfile, DirectMessage, CrewChatMessage } from '../types';
-import { Send, MessageCircleCode, Users, MessageSquareCode } from 'lucide-react';
+import { Send, MessageCircleCode, Users, MessageSquareCode, Trash2 } from 'lucide-react';
 import { db, auth } from '../firebase';
 import { collection, onSnapshot, doc, setDoc, arrayUnion, query, orderBy, serverTimestamp } from 'firebase/firestore';
 
 interface MyNightProps {
   plans: CrewPlan[];
   toggleRSVP: (id: string) => void;
+  deletePlan: (id: string) => void;
   profiles: UserProfile[];
   activeProfile: UserProfile;
 }
@@ -20,7 +21,7 @@ interface ChatMessage {
   createdAt: number;
 }
 
-export const MyNight: React.FC<MyNightProps> = ({ plans, toggleRSVP, profiles: parentProfiles, activeProfile }) => {
+export const MyNight: React.FC<MyNightProps> = ({ plans, toggleRSVP, deletePlan, profiles: parentProfiles, activeProfile }) => {
   const [activeTab, setActiveTab] = useState<'crews' | 'dms'>('crews');
   const [blockedUserIds, setBlockedUserIds] = useState<string[]>([]);
   const [liveProfiles, setLiveProfiles] = useState<UserProfile[] | null>(null);
@@ -517,22 +518,38 @@ export const MyNight: React.FC<MyNightProps> = ({ plans, toggleRSVP, profiles: p
                   <span className="header-subtitle">Meeting at {selectedPlan.location}</span>
                 </div>
                 <div style={{ display: 'flex', gap: '0.5rem' }}>
-                  <button 
-                    onClick={() => alert(`Reported crew "${selectedPlan.title}" to moderators for review.`)}
-                    className="leave-btn"
-                    style={{ borderColor: '#f59e0b', color: '#d97706' }}
-                  >
-                    Report Crew
-                  </button>
-                  <button 
-                    onClick={() => {
-                      toggleRSVP(selectedPlan.id);
-                      setSelectedPlanId(null);
-                    }}
-                    className="leave-btn"
-                  >
-                    Leave Crew
-                  </button>
+                  {selectedPlan.hostId === currentUserId || (!selectedPlan.hostId && selectedPlan.attendeeIds?.[0] === currentUserId) ? (
+                    <button 
+                      onClick={() => {
+                        deletePlan(selectedPlan.id);
+                        setSelectedPlanId(null);
+                      }}
+                      className="leave-btn"
+                      style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}
+                    >
+                      <Trash2 size={14} />
+                      <span>Delete Plan</span>
+                    </button>
+                  ) : (
+                    <>
+                      <button 
+                        onClick={() => alert(`Reported crew "${selectedPlan.title}" to moderators for review.`)}
+                        className="leave-btn"
+                        style={{ borderColor: '#f59e0b', color: '#d97706' }}
+                      >
+                        Report Crew
+                      </button>
+                      <button 
+                        onClick={() => {
+                          toggleRSVP(selectedPlan.id);
+                          setSelectedPlanId(null);
+                        }}
+                        className="leave-btn"
+                      >
+                        Leave Crew
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
 

@@ -19,6 +19,7 @@ export interface CrewPlan {
   matchingType?: 'Auto-join' | 'Request to join';
   eventTimestamp?: number;
   createdAt?: number;
+  deletedAt?: number;
 }
 
 export interface DirectMessage {

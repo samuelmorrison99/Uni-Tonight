@@ -6,7 +6,7 @@ import { Explore } from './components/Explore';
 import { MapView } from './components/Map';
 import { MyNight } from './components/MyNight';
 import { Profile } from './components/Profile';
-import { collection, onSnapshot, addDoc, updateDoc, doc } from 'firebase/firestore';
+import { collection, onSnapshot, addDoc, updateDoc, deleteDoc, doc } from 'firebase/firestore';
 import { db, auth, messaging } from './firebase';
 import { onAuthStateChanged } from 'firebase/auth';
 import { getToken } from 'firebase/messaging';
@@ -226,25 +226,40 @@ function App() {
   };
 
   const [plans, setPlans] = useState<CrewPlan[]>([]);
+  const [deletedPlanIds, setDeletedPlanIds] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem('unitonight_deleted_plans_v1');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
 
   // Listen to Cloud Firestore collection for Crews/Plans in real-time
   useEffect(() => {
     const unsubscribe = onSnapshot(collection(db, "crews"), (snapshot) => {
-      const fetchedPlans = snapshot.docs.map(doc => {
-        const data = doc.data() as Omit<CrewPlan, 'id'>;
-        const attendeeIds = data.attendeeIds || [];
-        const requestIds = data.requestIds || [];
-        
-        return {
-          id: doc.id,
-          ...data,
-          attendeeIds,
-          requestIds,
-          // Calculate joined status based on whether current user's UID is in attendeeIds
-          joined: currentUser ? attendeeIds.includes(currentUser.uid) : false,
-          attendeesCount: attendeeIds.length > 0 ? attendeeIds.length : (data.attendeesCount || 1)
-        };
-      }) as CrewPlan[];
+      const fetchedPlans: CrewPlan[] = snapshot.docs
+        .map((doc): CrewPlan | null => {
+          const data = doc.data() as Omit<CrewPlan, 'id'>;
+          const attendeeIds = data.attendeeIds || [];
+          const requestIds = data.requestIds || [];
+          const hasEmptyAttendees = Array.isArray(data.attendeeIds) && data.attendeeIds.length === 0;
+
+          if (data.deletedAt || hasEmptyAttendees) {
+            return null;
+          }
+
+          return {
+            id: doc.id,
+            ...data,
+            attendeeIds,
+            requestIds,
+            // Calculate joined status based on whether current user's UID is in attendeeIds
+            joined: currentUser ? attendeeIds.includes(currentUser.uid) : false,
+            attendeesCount: attendeeIds.length > 0 ? attendeeIds.length : (data.attendeesCount || 1)
+          };
+        })
+        .filter((p): p is CrewPlan => p !== null && !deletedPlanIds.includes(p.id));
 
       // Intercept changes to trigger real-time notifications
       if (currentUser && prevPlansRef.current.length > 0) {
@@ -273,7 +288,7 @@ function App() {
     });
 
     return () => unsubscribe();
-  }, [currentUser]);
+  }, [currentUser, deletedPlanIds]);
 
   // Default initial venues
   const [venues] = useState<Venue[]>([
@@ -323,6 +338,11 @@ function App() {
           // Add request
           await updateDoc(docRef, {
             requestIds: [...requestIds, currentUser.uid]
+          });
+        } else if (plan.hostId !== currentUser.uid) {
+          // Leave crew if already approved
+          await updateDoc(docRef, {
+            attendeeIds: attendeeIds.filter(uid => uid !== currentUser.uid)
           });
         }
       } else {
@@ -391,13 +411,51 @@ function App() {
     }
   };
 
+  const deletePlan = async (id: string) => {
+    if (!currentUser) return;
+
+    // Optimistically remove from local state and persist deleted ID
+    setPlans(prev => prev.filter(p => p.id !== id));
+    setDeletedPlanIds(prev => {
+      const next = prev.includes(id) ? prev : [...prev, id];
+      try {
+        localStorage.setItem('unitonight_deleted_plans_v1', JSON.stringify(next));
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+    triggerNotification('Your plan has been deleted.', 'info');
+
+    const docRef = doc(db, "crews", id);
+    try {
+      await deleteDoc(docRef);
+    } catch {
+      // Fallback soft-delete if deployed Firestore rules restrict hard deletes
+      try {
+        await updateDoc(docRef, {
+          deletedAt: Date.now(),
+          attendeeIds: [],
+          requestIds: [],
+          attendeesCount: 0
+        });
+      } catch {
+        await updateDoc(docRef, {
+          attendeeIds: [],
+          requestIds: []
+        }).catch(err => console.error("Failed to delete plan in Firestore:", err));
+      }
+    }
+  };
+
   const renderPage = () => {
     switch (activePage) {
       case 'feed':
         return (
           <Feed 
             plans={plans} 
-            toggleRSVP={toggleRSVP} 
+            toggleRSVP={toggleRSVP}
+            deletePlan={deletePlan}
             isGoingOut={isGoingOut} 
             setIsGoingOut={setIsGoingOut}
             currentCity={currentCity}
@@ -423,7 +481,9 @@ function App() {
         return (
           <MapView 
             plans={plans} 
-            toggleRSVP={toggleRSVP} 
+            toggleRSVP={toggleRSVP}
+            deletePlan={deletePlan}
+            currentUser={currentUser}
             venues={venues} 
             userCoords={userCoords}
             setUserCoords={setUserCoords}
@@ -432,7 +492,15 @@ function App() {
           />
         );
       case 'mynight':
-        return <MyNight plans={plans} toggleRSVP={toggleRSVP} profiles={profiles} activeProfile={activeProfile} />;
+        return (
+          <MyNight
+            plans={plans}
+            toggleRSVP={toggleRSVP}
+            deletePlan={deletePlan}
+            profiles={profiles}
+            activeProfile={activeProfile}
+          />
+        );
       case 'profile':
         return (
           <Profile 
@@ -444,7 +512,8 @@ function App() {
         return (
           <Feed 
             plans={plans} 
-            toggleRSVP={toggleRSVP} 
+            toggleRSVP={toggleRSVP}
+            deletePlan={deletePlan}
             isGoingOut={isGoingOut} 
             setIsGoingOut={setIsGoingOut} 
             currentCity={currentCity}

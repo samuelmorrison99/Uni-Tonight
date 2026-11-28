@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import type { CrewPlan, UserProfile } from '../types';
 import type { User as FirebaseUser } from 'firebase/auth';
-import { MapPin, Calendar, Users, Check, CircleAlert, Sparkles, UserCheck, UserX, Shield, Loader2 } from 'lucide-react';
+import { MapPin, Calendar, Users, Check, CircleAlert, Sparkles, UserCheck, UserX, Shield, Loader2, Trash2 } from 'lucide-react';
 import { CITY_NEIGHBORHOODS } from '../App';
 
 interface FeedProps {
   plans: CrewPlan[];
   toggleRSVP: (id: string) => void;
+  deletePlan: (id: string) => void;
   isGoingOut: boolean;
   setIsGoingOut: (val: boolean) => void;
   currentCity: string;
@@ -20,6 +21,7 @@ interface FeedProps {
 export const Feed: React.FC<FeedProps> = ({ 
   plans, 
   toggleRSVP, 
+  deletePlan,
   isGoingOut, 
   setIsGoingOut, 
   currentCity, 
@@ -263,15 +265,42 @@ export const Feed: React.FC<FeedProps> = ({
                     </span>
                     
                     {/* Dynamic Action Buttons based on User States */}
-                    {currentUser && plan.hostId === currentUser.uid ? (
-                      <button
-                        className="rsvp-btn host"
-                        disabled
-                        style={{ backgroundColor: 'rgba(139, 92, 246, 0.1)', color: 'var(--primary)', border: '1px solid var(--primary)', cursor: 'default' }}
-                      >
-                        <Shield size={14} />
-                        <span>Hosting</span>
-                      </button>
+                    {currentUser && (plan.hostId === currentUser.uid || (!plan.hostId && plan.attendeeIds?.[0] === currentUser.uid)) ? (
+                      <div style={{ display: 'flex', gap: '0.5rem', flex: 1 }}>
+                        <button
+                          className="rsvp-btn host"
+                          disabled
+                          style={{
+                            backgroundColor: 'rgba(139, 92, 246, 0.1)',
+                            color: 'var(--primary)',
+                            border: '1px solid var(--primary)',
+                            cursor: 'default',
+                            padding: '0.6rem 0.75rem',
+                            fontSize: '0.85rem',
+                            whiteSpace: 'nowrap'
+                          }}
+                        >
+                          <Shield size={14} />
+                          <span>Hosting</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => deletePlan(plan.id)}
+                          className="rsvp-btn delete-plan-btn"
+                          style={{
+                            backgroundColor: 'rgba(239, 68, 68, 0.12)',
+                            color: '#f87171',
+                            border: '1px solid rgba(239, 68, 68, 0.4)',
+                            boxShadow: 'none',
+                            padding: '0.6rem 0.75rem',
+                            fontSize: '0.85rem',
+                            whiteSpace: 'nowrap'
+                          }}
+                        >
+                          <Trash2 size={14} />
+                          <span>Delete Plan</span>
+                        </button>
+                      </div>
                     ) : currentUser && plan.attendeeIds?.includes(currentUser.uid) ? (
                       <button
                         onClick={() => toggleRSVP(plan.id)}

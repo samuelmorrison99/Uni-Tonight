@@ -1,12 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { CrewPlan, Venue } from '../types';
-import { Layers, Target, Plus, Minus, Star, Navigation, Share2, Heart, X, Check } from 'lucide-react';
+import type { User as FirebaseUser } from 'firebase/auth';
+import { Layers, Target, Plus, Minus, Star, Navigation, Share2, Heart, X, Check, Trash2 } from 'lucide-react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
 interface MapProps {
   plans: CrewPlan[];
   toggleRSVP: (id: string) => void;
+  deletePlan: (id: string) => void;
+  currentUser: FirebaseUser | null;
   venues: Venue[];
   userCoords: [number, number] | null;
   setUserCoords: React.Dispatch<React.SetStateAction<[number, number] | null>>;
@@ -18,7 +21,9 @@ import { LIVERPOOL_VENUES } from '../data/liverpoolVenues';
 
 export const MapView: React.FC<MapProps> = ({ 
   plans, 
-  toggleRSVP, 
+  toggleRSVP,
+  deletePlan,
+  currentUser,
   userCoords,
   setUserCoords,
   searchRadius,
@@ -342,13 +347,24 @@ export const MapView: React.FC<MapProps> = ({
                         </div>
                         <div className="crew-item-right">
                           <span className="crew-members-count">👤 {plan.attendeesCount}</span>
-                          <button
-                            onClick={() => toggleRSVP(plan.id)}
-                            className={`sheet-rsvp-btn ${plan.joined ? 'joined' : ''}`}
-                          >
-                            <Check size={12} />
-                            <span>{plan.joined ? 'Joined' : 'Join'}</span>
-                          </button>
+                          {currentUser && (plan.hostId === currentUser.uid || (!plan.hostId && plan.attendeeIds?.[0] === currentUser.uid)) ? (
+                            <button
+                              onClick={() => deletePlan(plan.id)}
+                              className="sheet-rsvp-btn"
+                              style={{ backgroundColor: 'rgba(239, 68, 68, 0.12)', color: '#dc2626', border: '1px solid rgba(239, 68, 68, 0.35)' }}
+                            >
+                              <Trash2 size={12} />
+                              <span>Delete</span>
+                            </button>
+                          ) : (
+                            <button
+                              onClick={() => toggleRSVP(plan.id)}
+                              className={`sheet-rsvp-btn ${plan.joined ? 'joined' : ''}`}
+                            >
+                              <Check size={12} />
+                              <span>{plan.joined ? 'Joined' : 'Join'}</span>
+                            </button>
+                          )}
                         </div>
                       </div>
                     ))
