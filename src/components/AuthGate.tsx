@@ -5,7 +5,7 @@ import {
 } from 'firebase/auth';
 import { doc, setDoc } from 'firebase/firestore';
 import { auth, db } from '../firebase';
-import { LogIn, Mail, Lock, UserPlus, AlertCircle, Compass, ArrowLeft } from 'lucide-react';
+import { LogIn, Mail, Lock, UserPlus, AlertCircle, Compass, ArrowLeft, Eye, EyeOff } from 'lucide-react';
 
 interface AuthGateProps {
   onAuthSuccess: (uid: string) => void;
@@ -16,6 +16,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ onAuthSuccess, onBackToWebsi
   const [isSignUp, setIsSignUp] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [displayName, setDisplayName] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -176,14 +177,24 @@ export const AuthGate: React.FC<AuthGateProps> = ({ onAuthSuccess, onBackToWebsi
               <Lock size={16} className="input-icon" />
               <input 
                 id="authPassword"
-                type="password" 
+                type={showPassword ? 'text' : 'password'} 
                 placeholder="••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required 
                 minLength={6}
-                className="auth-input with-icon"
+                className="auth-input with-icon with-toggle"
               />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                className="password-toggle-btn"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                aria-pressed={showPassword}
+                title={showPassword ? 'Hide password' : 'Show password'}
+              >
+                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
             </div>
           </div>
 
@@ -395,6 +406,29 @@ export const AuthGate: React.FC<AuthGateProps> = ({ onAuthSuccess, onBackToWebsi
 
         .auth-input.with-icon {
           padding-left: 2.75rem;
+        }
+
+        .auth-input.with-toggle {
+          padding-right: 2.75rem;
+        }
+
+        .password-toggle-btn {
+          position: absolute;
+          right: 0.75rem;
+          background: none;
+          border: none;
+          color: var(--text-secondary);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding: 0.35rem;
+          cursor: pointer;
+          border-radius: 8px;
+          transition: color 0.2s ease;
+        }
+
+        .password-toggle-btn:hover {
+          color: var(--text-primary);
         }
 
         .auth-input:focus {
