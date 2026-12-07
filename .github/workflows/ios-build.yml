@@ -18,14 +18,14 @@ concurrency:
 jobs:
   build-and-upload:
     name: Build iOS & Deploy
-    runs-on: macos-26-intel
+    runs-on: xcode-27
 
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: 'npm'
@@ -51,9 +51,13 @@ jobs:
 
       - name: Check Xcode Version
         run: |
-          LATEST_XCODE=$(ls -d /Applications/Xcode_*.app | sort -V | tail -n 1)
-          echo "Selecting $LATEST_XCODE"
-          sudo xcode-select -s "$LATEST_XCODE/Contents/Developer"
+          LATEST_XCODE=$(ls -d /Applications/Xcode_*.app 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -n "$LATEST_XCODE" ]; then
+            echo "Selecting $LATEST_XCODE"
+            sudo xcode-select -s "$LATEST_XCODE/Contents/Developer"
+          else
+            echo "Using default Xcode at $(xcode-select -p)"
+          fi
           xcodebuild -version
 
       - name: Build Xcode Archive
@@ -138,7 +142,7 @@ jobs:
           fi
 
       - name: Upload Archive Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: UniTonight-iOS-Build
           path: |
