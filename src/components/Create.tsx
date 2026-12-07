@@ -181,7 +181,7 @@ export const Create: React.FC<CreateProps> = ({ addPlan, setActivePage }) => {
 
         {/* Preferences section */}
         <div className="preferences-section">
-          <h3 className="section-title">Crew Preferences & Matching</h3>
+          <h3 className="section-title">Crew Preferences</h3>
           <div className="form-row flex-row">
             <div className="form-group third">
               <label htmlFor="maxPeople">Max People</label>
