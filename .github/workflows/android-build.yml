@@ -46,22 +46,22 @@ jobs:
           chmod +x android/gradlew
           cd android
           ./gradlew assembleDebug bundleRelease --no-daemon
-          cp app/build/outputs/apk/debug/app-debug.apk ../UniTonight-v1.0.4.apk
+          cp app/build/outputs/apk/debug/app-debug.apk ../UniTonight-v1.0.5.apk
 
       - name: Upload Android Build Artifacts
         uses: actions/upload-artifact@v7
         with:
           name: UniTonight-Android-Build
           path: |
-            UniTonight-v1.0.4.apk
+            UniTonight-v1.0.5.apk
             android/app/build/outputs/bundle/release/*.aab
 
       - name: Publish APK to GitHub Releases
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: v1.0.4
-          name: "UniTonight v1.0.4 (Android Profile Save Fix)"
-          body: "Updated Android build with fixed Firestore profile saving (`uni-tonight-c8c75`). Download `UniTonight-v1.0.4.apk` on your Google Pixel to install."
+          tag_name: v1.0.5
+          name: "UniTonight v1.0.5"
+          body: "Updated Android build with Username sign-up label and Show/Hide Password toggle. Download `UniTonight-v1.0.5.apk` to install."
           files: |
-            UniTonight-v1.0.4.apk
+            UniTonight-v1.0.5.apk
           prerelease: false
