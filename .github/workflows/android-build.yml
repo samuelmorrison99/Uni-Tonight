@@ -40,19 +40,24 @@ jobs:
       - name: Sync Capacitor Android
         run: npx cap sync android
 
-      - name: Decode Android Release Keystore
+      - name: Configure Android Version & Signing
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
-            echo "::error::Missing required Android signing secrets (ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD)."
-            exit 1
+          VERSION_NAME=$(grep -E '^[[:space:]]*versionName[[:space:]]+"' android/app/build.gradle | head -n 1 | sed -E 's/.*"([^"]+)".*/\1/')
+          echo "VERSION_NAME=${VERSION_NAME:-1.0.6}" >> "$GITHUB_ENV"
+
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n' | base64 --decode > "${{ runner.temp }}/release.keystore"
+            echo "ANDROID_KEYSTORE_PATH=${{ runner.temp }}/release.keystore" >> "$GITHUB_ENV"
+            echo "HAS_RELEASE_SIGNING=true" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Android signing secrets not configured; falling back to debug-signed APK + unsigned AAB."
+            echo "HAS_RELEASE_SIGNING=false" >> "$GITHUB_ENV"
           fi
-          echo "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n' | base64 --decode > "${{ runner.temp }}/release.keystore"
-          echo "ANDROID_KEYSTORE_PATH=${{ runner.temp }}/release.keystore" >> "$GITHUB_ENV"
 
       - name: Build Android APK and Bundle
         env:
@@ -63,8 +68,13 @@ jobs:
           rm -f android/local.properties
           chmod +x android/gradlew
           cd android
-          ./gradlew assembleRelease bundleRelease --no-daemon
-          cp app/build/outputs/apk/release/app-release.apk ../UniTonight-v1.0.6.apk
+          if [ "$HAS_RELEASE_SIGNING" = "true" ]; then
+            ./gradlew assembleRelease bundleRelease --no-daemon
+            cp app/build/outputs/apk/release/app-release.apk "../UniTonight-v${VERSION_NAME}.apk"
+          else
+            ./gradlew assembleDebug bundleRelease --no-daemon
+            cp app/build/outputs/apk/debug/app-debug.apk "../UniTonight-v${VERSION_NAME}.apk"
+          fi
 
       - name: Clean Up Temporary Keystore
         if: always()
@@ -75,15 +85,15 @@ jobs:
         with:
           name: UniTonight-Android-Build
           path: |
-            UniTonight-v1.0.6.apk
+            UniTonight-v${{ env.VERSION_NAME }}.apk
             android/app/build/outputs/bundle/release/*.aab
 
       - name: Publish APK to GitHub Releases
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: v1.0.6
-          name: "UniTonight v1.0.6"
-          body: "Updated Android build with separate Profile Picture support. Download `UniTonight-v1.0.6.apk` to install."
+          tag_name: v${{ env.VERSION_NAME }}
+          name: "UniTonight v${{ env.VERSION_NAME }}"
+          body: "Updated Android build with separate Profile Picture support. Download `UniTonight-v${{ env.VERSION_NAME }}.apk` to install."
           files: |
-            UniTonight-v1.0.6.apk
+            UniTonight-v${{ env.VERSION_NAME }}.apk
           prerelease: false
