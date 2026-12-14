@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import type { CrewPlan, UserProfile } from '../types';
+import { getProfilePicture } from '../utils/profile';
 import type { User as FirebaseUser } from 'firebase/auth';
 import { MapPin, Calendar, Users, Check, CircleAlert, Sparkles, UserCheck, UserX, Shield, Loader2, Trash2 } from 'lucide-react';
 import { CITY_NEIGHBORHOODS } from '../App';
@@ -219,7 +220,7 @@ export const Feed: React.FC<FeedProps> = ({
                         {plan.attendeeIds.map((uid, idx) => {
                           const profile = profiles.find(p => p.id === uid);
                           const name = profile ? profile.name : 'Student';
-                          const photo = profile && profile.photos[0];
+                          const photo = getProfilePicture(profile);
                           return (
                             <div 
                               key={uid} 
@@ -395,6 +396,7 @@ export const Feed: React.FC<FeedProps> = ({
                         {plan.requestIds.map(uid => {
                           const profile = profiles.find(p => p.id === uid);
                           if (!profile) return null;
+                          const requesterPhoto = getProfilePicture(profile);
                           return (
                             <div key={uid} className="request-item" style={{ 
                               display: 'flex', 
@@ -420,8 +422,8 @@ export const Feed: React.FC<FeedProps> = ({
                                   fontWeight: 700,
                                   fontSize: '0.8rem'
                                 }}>
-                                  {profile.photos[0] ? (
-                                    <img src={profile.photos[0]} alt={profile.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                  {requesterPhoto ? (
+                                    <img src={requesterPhoto} alt={profile.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                                   ) : (
                                     profile.name.charAt(0)
                                   )}

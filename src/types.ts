@@ -46,6 +46,7 @@ export interface UserProfile {
   bio: string;
   vibes: string[];
   photos: string[];
+  profilePicture?: string;
   deletedAt?: number;
   directMessages?: DirectMessage[];
   crewMessages?: CrewChatMessage[];

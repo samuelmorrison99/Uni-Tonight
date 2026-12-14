@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import type { UserProfile } from '../types';
-import { User, ShieldCheck, Save, Sparkles, Plus, X, LogIn, Trash2 } from 'lucide-react';
+import { getProfilePicture } from '../utils/profile';
+import { User, ShieldCheck, Save, Sparkles, Plus, X, LogIn, Trash2, Camera } from 'lucide-react';
 import { doc, setDoc, deleteDoc, onSnapshot } from 'firebase/firestore';
 import { deleteUser } from 'firebase/auth';
 import { db, auth } from '../firebase';
@@ -64,7 +65,10 @@ export const Profile: React.FC<ProfileProps> = ({
   const [name, setName] = useState(currentProfile?.name || auth.currentUser?.displayName || '');
   const [bio, setBio] = useState(currentProfile?.bio || '');
   const [selectedVibes, setSelectedVibes] = useState<string[]>(currentProfile?.vibes || []);
-  const [photos, setPhotos] = useState<string[]>(currentProfile?.photos || (auth.currentUser?.photoURL ? [auth.currentUser.photoURL] : []));
+  const [profilePicture, setProfilePicture] = useState<string>(
+    currentProfile ? getProfilePicture(currentProfile) : (auth.currentUser?.photoURL || '')
+  );
+  const [photos, setPhotos] = useState<string[]>(currentProfile?.photos || []);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -78,6 +82,7 @@ export const Profile: React.FC<ProfileProps> = ({
         setBio(data.bio || '');
         setSelectedVibes(data.vibes || []);
         setPhotos(data.photos || []);
+        setProfilePicture(getProfilePicture(data));
       }
     }, (err) => {
       console.warn("Direct profile listener warning:", err);
@@ -102,13 +107,16 @@ export const Profile: React.FC<ProfileProps> = ({
     );
   };
 
-  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const readCompressedImage = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    onSuccess: (base64String: string) => void
+  ) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     try {
       const base64String = await compressImage(file);
-      setPhotos(prev => (prev.length < 3 ? [...prev, base64String] : prev));
+      onSuccess(base64String);
     } catch (err) {
       console.error("Failed to compress image:", err);
       alert("Could not process that image. Please try another photo.");
@@ -116,6 +124,18 @@ export const Profile: React.FC<ProfileProps> = ({
       e.target.value = '';
     }
   };
+
+  const handleProfilePictureUpload = (e: React.ChangeEvent<HTMLInputElement>) =>
+    readCompressedImage(e, (base64String) => setProfilePicture(base64String));
+
+  const handleRemoveProfilePicture = () => {
+    setProfilePicture('');
+  };
+
+  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) =>
+    readCompressedImage(e, (base64String) =>
+      setPhotos(prev => (prev.length < 3 ? [...prev, base64String] : prev))
+    );
 
   const handleRemovePhoto = (indexToRemove: number) => {
     setPhotos(photos.filter((_, idx) => idx !== indexToRemove));
@@ -137,6 +157,7 @@ export const Profile: React.FC<ProfileProps> = ({
         name: name.trim() || 'Student',
         bio: bio.trim(),
         vibes: selectedVibes,
+        profilePicture: profilePicture,
         photos: photos,
         updatedAt: Date.now()
       }, { merge: true });
@@ -165,19 +186,52 @@ export const Profile: React.FC<ProfileProps> = ({
               <form onSubmit={handleSaveEdit} className="profile-form">
                 {/* Avatar block */}
                 <div className="profile-card-top">
-                  <div className="avatar-wrapper">
-                    {photos[0] ? (
-                      <img src={photos[0]} alt="Avatar" className="avatar-img" />
-                    ) : (
-                      <User size={48} className="avatar-placeholder" />
-                    )}
+                  <div className="avatar-container">
+                    <div className="avatar-wrapper">
+                      {profilePicture ? (
+                        <img src={profilePicture} alt="Profile picture" className="avatar-img" />
+                      ) : (
+                        <User size={48} className="avatar-placeholder" />
+                      )}
+                    </div>
+                    <label className="avatar-edit-badge" title={profilePicture ? 'Change profile picture' : 'Upload profile picture'}>
+                      <Camera size={14} />
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleProfilePictureUpload}
+                        style={{ display: 'none' }}
+                      />
+                    </label>
                   </div>
-                  <div>
+                  <div className="profile-top-info">
                     <h3 className="profile-display-name">{name || 'Your Name'}</h3>
                     <span className="profile-status-badge">
                       <ShieldCheck size={12} />
                       <span>Verified Student</span>
                     </span>
+                    <div className="avatar-actions">
+                      <label className="avatar-action-btn">
+                        <Camera size={14} />
+                        <span>{profilePicture ? 'Change Picture' : 'Set Profile Picture'}</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={handleProfilePictureUpload}
+                          style={{ display: 'none' }}
+                        />
+                      </label>
+                      {profilePicture && (
+                        <button
+                          type="button"
+                          onClick={handleRemoveProfilePicture}
+                          className="avatar-action-btn remove"
+                        >
+                          <X size={14} />
+                          <span>Remove</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
 
@@ -317,6 +371,7 @@ export const Profile: React.FC<ProfileProps> = ({
                                   name: "Deleted User",
                                   bio: "",
                                   vibes: [],
+                                  profilePicture: "",
                                   photos: [],
                                   deletedAt: Date.now()
                                 });
@@ -523,6 +578,13 @@ export const Profile: React.FC<ProfileProps> = ({
           border-bottom: 1px solid var(--border);
         }
 
+        .avatar-container {
+          position: relative;
+          width: 80px;
+          height: 80px;
+          flex-shrink: 0;
+        }
+
         .avatar-wrapper {
           width: 80px;
           height: 80px;
@@ -534,6 +596,68 @@ export const Profile: React.FC<ProfileProps> = ({
           justify-content: center;
           color: var(--text-muted);
           overflow: hidden;
+        }
+
+        .avatar-edit-badge {
+          position: absolute;
+          bottom: -2px;
+          right: -2px;
+          width: 28px;
+          height: 28px;
+          border-radius: 9999px;
+          background-color: var(--primary);
+          color: #fff;
+          border: 2px solid var(--bg-card);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          cursor: pointer;
+          transition: background-color 0.2s ease, transform 0.15s ease;
+        }
+
+        .avatar-edit-badge:hover {
+          background-color: var(--primary-hover);
+          transform: scale(1.05);
+        }
+
+        .profile-top-info {
+          display: flex;
+          flex-direction: column;
+          align-items: flex-start;
+          gap: 0.4rem;
+        }
+
+        .avatar-actions {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 0.5rem;
+          margin-top: 0.25rem;
+        }
+
+        .avatar-action-btn {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.35rem;
+          padding: 0.35rem 0.7rem;
+          border-radius: 8px;
+          background-color: var(--bg-dark);
+          border: 1px solid var(--border);
+          color: var(--text-secondary);
+          font-size: 0.78rem;
+          font-weight: 600;
+          cursor: pointer;
+          transition: all 0.2s ease;
+        }
+
+        .avatar-action-btn:hover {
+          border-color: var(--primary);
+          color: var(--text-primary);
+        }
+
+        .avatar-action-btn.remove:hover {
+          border-color: #ef4444;
+          color: #f87171;
         }
 
         .avatar-img {

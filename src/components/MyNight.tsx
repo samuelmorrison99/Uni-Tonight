@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import type { CrewPlan, UserProfile, DirectMessage, CrewChatMessage } from '../types';
+import { getProfilePicture } from '../utils/profile';
 import { Send, MessageCircleCode, Users, MessageSquareCode, Trash2 } from 'lucide-react';
 import { db, auth } from '../firebase';
 import { collection, onSnapshot, doc, setDoc, arrayUnion, query, orderBy, serverTimestamp } from 'firebase/firestore';
@@ -43,6 +44,7 @@ export const MyNight: React.FC<MyNightProps> = ({ plans, toggleRSVP, deletePlan,
               bio: data.bio || '',
               vibes: data.vibes || [],
               photos: data.photos || [],
+              profilePicture: data.profilePicture,
             } as UserProfile & { deletedAt?: number };
           })
           .filter(p => !p.deletedAt && p.name !== 'Deleted User' && !['u1', 'u2', 'u3'].includes(p.id));
@@ -482,25 +484,28 @@ export const MyNight: React.FC<MyNightProps> = ({ plans, toggleRSVP, deletePlan,
                 {otherUsers.length === 0 ? (
                   <p className="no-entries">No other active users</p>
                 ) : (
-                  otherUsers.map((user) => (
-                    <button
-                      key={user.id}
-                      onClick={() => setSelectedUserId(user.id)}
-                      className={`chat-entry-item user-item ${selectedUserId === user.id ? 'active' : ''}`}
-                    >
-                      <div className="user-avatar">
-                        {user.photos?.[0] ? (
-                          <img src={user.photos[0]} alt={user.name} className="avatar-img" />
-                        ) : (
-                          user.name.charAt(0)
-                        )}
-                      </div>
-                      <div className="user-details">
-                        <h4>{user.name}</h4>
-                        <span className="user-bio-preview">{user.bio}</span>
-                      </div>
-                    </button>
-                  ))
+                  otherUsers.map((user) => {
+                    const userPhoto = getProfilePicture(user);
+                    return (
+                      <button
+                        key={user.id}
+                        onClick={() => setSelectedUserId(user.id)}
+                        className={`chat-entry-item user-item ${selectedUserId === user.id ? 'active' : ''}`}
+                      >
+                        <div className="user-avatar">
+                          {userPhoto ? (
+                            <img src={userPhoto} alt={user.name} className="avatar-img" />
+                          ) : (
+                            user.name.charAt(0)
+                          )}
+                        </div>
+                        <div className="user-details">
+                          <h4>{user.name}</h4>
+                          <span className="user-bio-preview">{user.bio}</span>
+                        </div>
+                      </button>
+                    );
+                  })
                 )}
               </div>
             )}
@@ -593,8 +598,8 @@ export const MyNight: React.FC<MyNightProps> = ({ plans, toggleRSVP, deletePlan,
               <div className="chat-window-header">
                 <div className="user-header-info">
                   <div className="header-avatar">
-                    {selectedUser.photos?.[0] ? (
-                      <img src={selectedUser.photos[0]} alt={selectedUser.name} className="avatar-img" />
+                    {getProfilePicture(selectedUser) ? (
+                      <img src={getProfilePicture(selectedUser)} alt={selectedUser.name} className="avatar-img" />
                     ) : (
                       selectedUser.name.charAt(0)
                     )}

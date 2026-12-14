@@ -185,6 +185,7 @@ function App() {
             bio: data.bio || '',
             vibes: data.vibes || [],
             photos: data.photos || [],
+            profilePicture: data.profilePicture,
           } as UserProfile & { deletedAt?: number };
         })
         .filter(p => !p.deletedAt && p.name !== 'Deleted User' && !['u1', 'u2', 'u3'].includes(p.id));
@@ -222,7 +223,8 @@ function App() {
     name: currentUser?.displayName || 'Student',
     bio: '',
     vibes: [],
-    photos: []
+    photos: [],
+    profilePicture: ''
   };
 
   const [plans, setPlans] = useState<CrewPlan[]>([]);

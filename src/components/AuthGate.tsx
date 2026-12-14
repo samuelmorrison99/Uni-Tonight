@@ -48,7 +48,8 @@ export const AuthGate: React.FC<AuthGateProps> = ({ onAuthSuccess, onBackToWebsi
           name: displayName,
           bio: 'First-year student. Down for spontaneous night outs and meeting new crews!',
           vibes: [],
-          photos: []
+          photos: [],
+          profilePicture: ''
         };
         await setDoc(doc(db, "profiles", user.uid), initialProfile);
         onAuthSuccess(user.uid);

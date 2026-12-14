@@ -40,28 +40,50 @@ jobs:
       - name: Sync Capacitor Android
         run: npx cap sync android
 
+      - name: Decode Android Release Keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
+            echo "::error::Missing required Android signing secrets (ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD)."
+            exit 1
+          fi
+          echo "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n' | base64 --decode > "${{ runner.temp }}/release.keystore"
+          echo "ANDROID_KEYSTORE_PATH=${{ runner.temp }}/release.keystore" >> "$GITHUB_ENV"
+
       - name: Build Android APK and Bundle
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           rm -f android/local.properties
           chmod +x android/gradlew
           cd android
-          ./gradlew assembleDebug bundleRelease --no-daemon
-          cp app/build/outputs/apk/debug/app-debug.apk ../UniTonight-v1.0.5.apk
+          ./gradlew assembleRelease bundleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk ../UniTonight-v1.0.6.apk
+
+      - name: Clean Up Temporary Keystore
+        if: always()
+        run: rm -f "${{ runner.temp }}/release.keystore"
 
       - name: Upload Android Build Artifacts
         uses: actions/upload-artifact@v7
         with:
           name: UniTonight-Android-Build
           path: |
-            UniTonight-v1.0.5.apk
+            UniTonight-v1.0.6.apk
             android/app/build/outputs/bundle/release/*.aab
 
       - name: Publish APK to GitHub Releases
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: v1.0.5
-          name: "UniTonight v1.0.5"
-          body: "Updated Android build with Username sign-up label and Show/Hide Password toggle. Download `UniTonight-v1.0.5.apk` to install."
+          tag_name: v1.0.6
+          name: "UniTonight v1.0.6"
+          body: "Updated Android build with separate Profile Picture support. Download `UniTonight-v1.0.6.apk` to install."
           files: |
-            UniTonight-v1.0.5.apk
+            UniTonight-v1.0.6.apk
           prerelease: false
