@@ -30,6 +30,7 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '21'
+          cache: 'gradle'
 
       - name: Install Dependencies
         run: npm install
@@ -69,12 +70,23 @@ jobs:
           chmod +x android/gradlew
           cd android
           if [ "$HAS_RELEASE_SIGNING" = "true" ]; then
-            ./gradlew assembleRelease bundleRelease --no-daemon
-            cp app/build/outputs/apk/release/app-release.apk "../UniTonight-v${VERSION_NAME}.apk"
+            GRADLE_TASKS="assembleRelease bundleRelease"
+            APK_SRC="app/build/outputs/apk/release/app-release.apk"
           else
-            ./gradlew assembleDebug bundleRelease --no-daemon
-            cp app/build/outputs/apk/debug/app-debug.apk "../UniTonight-v${VERSION_NAME}.apk"
+            GRADLE_TASKS="assembleDebug bundleRelease"
+            APK_SRC="app/build/outputs/apk/debug/app-debug.apk"
           fi
+          for attempt in 1 2; do
+            if ./gradlew $GRADLE_TASKS --no-daemon --max-workers=2; then
+              break
+            fi
+            if [ "$attempt" -eq 2 ]; then
+              exit 1
+            fi
+            echo "::warning::Gradle build failed on attempt $attempt; retrying in 15s..."
+            sleep 15
+          done
+          cp "$APK_SRC" "../UniTonight-v${VERSION_NAME}.apk"
 
       - name: Clean Up Temporary Keystore
         if: always()
